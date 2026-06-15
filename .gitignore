@@ -16,6 +16,11 @@ __pycache__/
 /det_gt/
 /utils/
 
+filter_static_sct.py
+reid_post_process.py
+sct_post_process.sh
+sct_tracklet_post_process.py
+sct_process_temp.py
 *.png
 
 *.json
