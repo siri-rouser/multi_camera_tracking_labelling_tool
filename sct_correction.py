@@ -8,25 +8,22 @@ Features
 ========
 1. **Integrate (merge) two tracklets**  
    *Prompts*: `i`, then `trackid1`, `trackid2`  
-   The detections of `trackid2` are appended to `trackid1`; missing frames
-   between them (and inside the merged track) are filled by linear
-   interpolation (up to `--max-gap` frames). `trackid2` is removed.
+   The detections of `trackid2` are merged into `trackid1`. On overlapping
+   frames, the larger bounding box is kept. Short gaps are filled by linear
+   interpolation according to `--max_gap`. `trackid2` is removed.
 2. **Delete a tracklet**  
    *Prompts*: `d`, then `trackid`.
-3. **Write results & optionally visualise**  
-   *Prompt*: `w` – saves a new TXT file plus an MP4 visualisation showing the
-   edited tracks.
+3. **Write results**
+   *Prompt*: `w` – saves the edited tracks to a new TXT file.
 4. **Quit without saving**  
    *Prompt*: `q`.
 
 Example
 -------
 ```bash
-python interactive_tracklet_editor.py tracking.txt --img_dir /dataset/detection/imagesSB \
-       --img_pattern "%06d.jpg" --fps 15 --output_prefix imagesSB_edited
+python sct_correction.py tracking.txt --output_prefix edited_tracks
 ```
-This will open an interactive session; when you type `w` the script produces
-`imagesSB_edited.txt` + `imagesSB_edited.mp4`.
+This opens an interactive session. Enter `w` to save `edited_tracks.txt`.
 
 Dependencies: `opencv‑python` ≥4.8, `numpy`, `tqdm` (for progress bar).
 """
@@ -87,13 +84,25 @@ def interpolate_track(track: Track, max_gap: int = 10) -> Track:
     return sorted(full, key=lambda x: x[0])
 
 
+def box_area(bb: BBox) -> float:
+    return (bb[2] - bb[0]) * (bb[3] - bb[1])
+
+
 def merge_tracks(tracks: Tracks, id_keep: int, id_merge: int, max_gap: int) -> None:
     """Merge *id_merge* into *id_keep* and interpolate inside the new track."""
     if id_keep not in tracks or id_merge not in tracks:
         print("✗ One of the specified track IDs does not exist.")
         return
-    merged = tracks[id_keep] + tracks[id_merge]
-    merged = sorted(merged, key=lambda x: x[0])
+    # A frame present in both tracklets must end up with one box: keep the larger.
+    by_frame: Dict[int, Det] = {}
+    for det in tracks[id_keep] + tracks[id_merge]:
+        kept = by_frame.get(det[0])
+        if kept is None or box_area(det[1]) > box_area(kept[1]):
+            by_frame[det[0]] = det
+    n_overlap = len(tracks[id_keep]) + len(tracks[id_merge]) - len(by_frame)
+    if n_overlap:
+        print(f"! Tracks {id_keep} and {id_merge} overlap in {n_overlap} frames; kept the larger box in each.")
+    merged = sorted(by_frame.values(), key=lambda x: x[0])
     merged = interpolate_track(merged, max_gap)
     tracks[id_keep] = merged
     del tracks[id_merge]
@@ -193,10 +202,7 @@ def interactive_session(tracks: Tracks, args):
             except ValueError:
                 print("✗ Invalid input; ID must be integer.")
         elif cmd == "w":
-            out_txt  = f"{args.output_prefix}.txt"
-            out_mp4  = f"{args.output_prefix}.mp4"
-            save_tracks(tracks, out_txt)
-            # render_video(tracks, args.img_dir, args.img_pattern, args.fps, out_mp4)
+            save_tracks(tracks, f"{args.output_prefix}.txt")
             break
         elif cmd == "q":
             print("Exiting without saving …")
@@ -228,20 +234,17 @@ def interactive_session(tracks: Tracks, args):
 def parse_args():
     ap = argparse.ArgumentParser(description="Interactive post‑processing for MOT tracklets.")
     ap.add_argument("tracking_txt", help="Input tracking result file (frame trackID x1 y1 x2 y2 class).")
-    # ap.add_argument("--img_dir", required=True, help="Directory containing sequence frames.")
     ap.add_argument("--img_pattern", default="img%06d.jpg", help="Printf‑style pattern for image names (default: %%06d.jpg).")
-    # ap.add_argument("--fps", type=int, default=15, help="FPS for output video (default 15).")
-    # ap.add_argument("--output_prefix", default="edited", help="Prefix for output files (default 'edited').")
-    # ap.add_argument("--max_gap", type=int, default=10, help="Max gap (frames) to interpolate when merging (default 10).")
+    ap.add_argument("--output_prefix", help="Output path without the .txt extension (default: corrected_mot_<input filename>).")
+    ap.add_argument("--max_gap", type=int, default=150, help="Largest frame difference to interpolate (default: 150).")
     return ap.parse_args()
 
 
 def main():
     args = parse_args()
-    args.img_dir = '/home/yuqiang/yl4300/project/MCVT_YQ/datasets/algorithm_results/detection/imagesc001/img1'
-    args.fps = 15
-    args.output_prefix = f'corrected_mot_{args.tracking_txt.split(".")[0]}'
-    args.max_gap = 150
+    if args.output_prefix is None:
+        input_stem = os.path.splitext(os.path.basename(args.tracking_txt))[0]
+        args.output_prefix = f'corrected_mot_{input_stem}'
     if not os.path.isfile(args.tracking_txt):
         sys.exit(f"Tracking file {args.tracking_txt} not found.")
     tracks = load_tracks(args.tracking_txt)

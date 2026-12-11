@@ -50,9 +50,10 @@ This toolkit is designed to help you:
   Correct and edit single-camera tracking results. Keybindings:
   | Key | Action |
   |-----|--------|
-  | `i` | Merge two tracklets into one unified trajectory |
+  | `i` | Merge two tracklets, keeping the larger box on overlapping frames |
+  | `b` | Split a tracklet at a frame |
   | `d` | Delete an existing tracklet |
-  | `w` | Save results to `.txt` and render a `.mp4` visualization |
+  | `w` | Save results to `.txt` and quit |
   | `q` | Quit without saving |
 
 - **tracklet_post_process.py**  
@@ -71,10 +72,22 @@ This toolkit is designed to help you:
   > **Note:** In the current version, `cross_camera_match.py` has been replaced by `MCVT_data_creation.py`.
 
 - **MCVT_data_creation.py**  
-  We found `cross_camera_match.py` to be impractical when dealing with many cameras. Instead, all potential camera pairs are saved to an Excel file, which is then read to generate the MCVT ground truth.
+  Builds multi-camera ground truth from camera-pair links in an Excel workbook and labels at `imagesc00X/SCT/SCT_GT.txt` under the dataset directory. A sheet named `2 → 3` links SCT track IDs in the `Inlet` column for camera 2 to SCT track IDs in the `Exit` column for camera 3. Tracklets connected through any chain of links share one global ID. See `Vehicle Tracking Example.xlsx` for the workbook format.
 
+  ```bash
+  poetry run pip install openpyxl
+  poetry run python MCVT_data_creation.py /path/to/links.xlsx --sct-dir /path/to/RoundaboutHD
   ```
-  python MCVT_data_creation.py /path/to/your/file.xlsx
+
+  The script writes `Multi_CAM_Ground_Turth.txt` and `final_redict.json` to the current directory.
+
+- **sct_track_2_mcvt_track.py**
+
+  Rebuilds the SCT-to-MCVT ID map by matching bounding boxes in the SCT and MCVT labels. The JSON maps each camera ID to its SCT track IDs and their global MCVT IDs. Tracks outside the MCVT ground truth are mapped to `null`. Use the same version of the SCT labels that generated the MCVT ground truth.
+
+  ```bash
+  poetry run python sct_track_2_mcvt_track.py --sct-dir /path/to/RoundaboutHD \
+    --mcvt-gt ./Multi_CAM_Ground_Turth.txt --output ./sct_track_2_mcvt_track.json
   ```
 
 ## Image-Based ReID Subset
