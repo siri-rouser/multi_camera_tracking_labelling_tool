@@ -77,6 +77,16 @@ This toolkit is designed to help you:
   python MCVT_data_creation.py /path/to/your/file.xlsx
   ```
 
+## Image-Based ReID Subset
+- **reid_subset_creation.py**
+  Creates an image-based ReID subset (train/query/test crops and metadata files) from multi-camera ground truth and filtered detection results.
+
+## Camera Modelling and Geo-Mapping
+- See /geo-mapping
+
+## Visualization
+- See /vis
+
 ## Evaluation
 
 - **eval_label.py**  
@@ -97,15 +107,8 @@ This toolkit is designed to help you:
   python eval_det.py <ground_truth_path> <prediction_path>
   ```
 
-## Image-Based ReID Subset
-- **reid_subset_creation.py**
-  Creates an image-based ReID subset (train/query/test crops and metadata files) from multi-camera ground truth and filtered detection results.
-
-## Camera Modelling and Geo-Mapping
-- See /geo-mapping
-
-## Visualization
-- See /vis
+- **image-based ReID evaluation**
+   We evaluate image-based ReID using the built-in evaluator provided by [fast-reid](https://github.com/jdai-cv/fast-Reid). We also recommend using FastReID to evaluate image-based ReID results on RoundaboutHD.
 
 ## Workflow Example
 
